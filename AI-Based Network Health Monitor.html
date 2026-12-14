@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AI-Based Network Health Monitor</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+:root{--bg:#EDEEF4;--surface:#F8F8FC;--ink:#171A2E;--muted:#5C6078;--line:#D0D3E2;--accent:#5B3FD6;--on:#fff;--good:#12805C;--warn:#A85F00;--bad:#C73A32;color-scheme:light;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12131D;--surface:#1B1D2B;--ink:#E9EAF5;--muted:#A0A4BF;--line:#2F3248;--accent:#9C8BFF;--on:#14112B;--good:#3DD598;--warn:#F2B33D;--bad:#FF6B62;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#12131D;--surface:#1B1D2B;--ink:#E9EAF5;--muted:#A0A4BF;--line:#2F3248;--accent:#9C8BFF;--on:#14112B;--good:#3DD598;--warn:#F2B33D;--bad:#FF6B62;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.55 "IBM Plex Sans",system-ui,Arial,sans-serif}
+.wrap{max-width:1180px;margin:0 auto;padding:28px 18px 48px}
+h1,h2,h3{font-family:"Space Grotesk","Segoe UI",sans-serif;font-weight:700;line-height:1.12;margin:0}
+h1{font-size:clamp(32px,5.6vw,54px)}h2{font-size:26px;margin-bottom:12px}h3{font-size:18px;margin-bottom:6px}
+.intro{max-width:66ch;color:var(--muted);font-size:18px;margin:14px 0 24px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
+button,input[type=text]{font:600 15px "IBM Plex Sans",sans-serif;color:var(--ink);background:var(--surface);border:1.5px solid var(--ink);border-radius:8px;padding:9px 13px}
+button{cursor:pointer}button.main{background:var(--accent);color:var(--on);border-color:var(--accent)}
+button[aria-pressed=true]{background:var(--bad);color:#fff;border-color:var(--bad)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+label{display:flex;align-items:center;gap:6px;font-size:15px;color:var(--muted)}
+.panel{background:var(--surface);border:1.5px solid var(--line);border-radius:10px;padding:14px}
+.muted{color:var(--muted);font-size:14px}
+.stats{display:grid;grid-template-columns:repeat(6,1fr);margin:16px 0;background:var(--surface);border:1.5px solid var(--line);border-radius:10px}
+.stats div{padding:12px 14px;border-left:1.5px solid var(--line)}.stats div:first-child{border-left:0}
+.stats b{display:block;font:700 26px/1.1 "Space Grotesk",sans-serif}.stats span{font-size:14px;color:var(--muted)}
+@media(max-width:760px){.stats{grid-template-columns:repeat(2,1fr)}.stats div:nth-child(odd){border-left:0}.stats div:nth-child(n+3){border-top:1.5px solid var(--line)}}
+.good{color:var(--good)}.warn{color:var(--warn)}.bad{color:var(--bad)}
+.charts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+@media(max-width:1000px){.charts{grid-template-columns:1fr}}
+canvas{width:100%;height:auto;display:block}
+.lower{display:grid;grid-template-columns:1.25fr 1fr;gap:16px;margin-top:16px;align-items:start}
+@media(max-width:900px){.lower{grid-template-columns:1fr}}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}th{color:var(--muted);font-weight:600}
+td button{padding:3px 10px;font-size:13px}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
+.risk{font:700 44px/1 "Space Grotesk",sans-serif}
+.track{height:9px;background:var(--line);border-radius:5px;overflow:hidden;margin:8px 0}.track i{display:block;height:100%;background:var(--good);width:0}
+.fac{display:grid;grid-template-columns:110px 1fr 44px;gap:8px;align-items:center;font-size:14px;margin:4px 0}
+.fac .track{margin:0;height:7px}.fac .track i{background:var(--accent)}
+ul.l{list-style:none;margin:6px 0 0;padding:0;font-size:15px;max-height:230px;overflow-y:auto}ul.l li{padding:6px 0;border-top:1px solid var(--line)}
+.s-warn b{color:var(--warn)}.s-critical b{color:var(--bad)}.s-info b{color:var(--good)}
+section.ov{margin-top:44px;display:grid;grid-template-columns:1fr 1fr;gap:32px}
+@media(max-width:900px){section.ov{grid-template-columns:1fr}}
+ol.steps{margin:0;padding-left:22px}ol.steps li{margin-bottom:10px;padding-left:4px}
+dl{margin:0}dt{font-weight:600;margin-top:12px}dd{margin:2px 0 0;color:var(--muted)}
+footer{margin-top:36px;font-size:14px;color:var(--muted);max-width:80ch}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>AI-Based Network Health Monitor</h1>
+<p class="intro">Watches bandwidth, devices, latency and packet loss in real time, and uses machine learning to warn you before a degrading link turns into an outage. The dashboard below simulates a small office network. Inject a fault and watch the failure risk rise before anything breaks.</p>
+
+<div class="bar">
+<button id="cong" aria-pressed="false">Congestion: off</button>
+<button id="deg" aria-pressed="false">Degrade link: off</button>
+<button id="offdev">Take a device offline</button>
+<button class="main" id="clear">Clear faults</button>
+<button id="pause">Pause</button>
+<label><input type="checkbox" id="rnd"> Random incidents</label>
+<label>Speed <input type="range" id="speed" min="1" max="5" value="3"></label>
+</div>
+<div class="muted" id="note" role="status" style="margin-bottom:6px">Try “Degrade link”. The model should raise a warning before the link fails, which leaves time to clear the fault.</div>
+
+<div class="stats">
+<div><b id="s1">100</b><span>Health score</span></div>
+<div><b id="s2">10 of 10</b><span>Devices online</span></div>
+<div><b id="s3">0 Mbps</b><span>Bandwidth in and out</span></div>
+<div><b id="s4">0 ms</b><span>Latency</span></div>
+<div><b id="s5">0%</b><span>Packet loss</span></div>
+<div><b id="s6">0%</b><span>Failure risk</span></div>
+</div>
+
+<div class="charts">
+<div class="panel"><h3>Bandwidth</h3><div class="muted">Mbps, last 60 seconds. Purple is download, green is upload.</div><canvas id="c1" width="880" height="320"></canvas></div>
+<div class="panel"><h3>Latency</h3><div class="muted">Milliseconds. Red dots are statistical anomalies.</div><canvas id="c2" width="880" height="320"></canvas></div>
+<div class="panel"><h3>Packet loss</h3><div class="muted">Percent of packets lost.</div><canvas id="c3" width="880" height="320"></canvas></div>
+</div>
+
+<div class="lower">
+<div class="panel"><h3>Connected devices</h3><div class="scroll"><table><thead><tr><th>Device</th><th>Address</th><th>Status</th><th>Latency</th><th>Traffic</th><th></th></tr></thead><tbody id="devs"></tbody></table></div></div>
+<div>
+<div class="panel"><h3>Failure prediction</h3>
+<div class="risk good" id="risk">0%</div><div class="track"><i id="rbar"></i></div>
+<div class="muted" id="rstat">Stable</div>
+<h3 style="margin-top:14px;font-size:15px">What is driving the risk</h3><div id="factors"></div>
+<div class="muted" id="model" style="margin-top:10px">Training model…</div></div>
+<div class="panel" style="margin-top:16px"><h3>Alerts</h3>
+<div class="bar" style="margin:6px 0"><label><input type="checkbox" id="em" checked> Email</label><input type="text" id="emv" value="ops@example.com" aria-label="Email address" size="16"><label><input type="checkbox" id="sm" checked> SMS</label><input type="text" id="smv" value="+44 7700 900123" aria-label="Phone number" size="14"></div>
+<ul class="l" id="alerts"></ul></div>
+</div>
+</div>
+
+<section class="ov">
+<div>
+<h2>How it works</h2>
+<ol class="steps">
+<li>Capture: Scapy sniffs traffic and sends probes to measure bandwidth, latency and packet loss.</li>
+<li>Process: Python turns raw packets into per-second metrics for each link and device.</li>
+<li>Store: MySQL keeps the time series so graphs and models can look back.</li>
+<li>Learn: a scikit-learn or TensorFlow model scores how likely a failure is in the next few minutes.</li>
+<li>Show and alert: a Flask dashboard draws the graphs, and email or SMS alerts fire when the risk gets high.</li>
+</ol>
+</div>
+<div>
+<h2>Technology stack</h2>
+<dl>
+<dt>Python</dt><dd>Development and data processing.</dd>
+<dt>Scapy</dt><dd>Packet capture and network probing.</dd>
+<dt>Flask</dt><dd>The web application and live dashboard.</dd>
+<dt>scikit-learn or TensorFlow</dt><dd>Failure prediction. This demo trains a small logistic regression in your browser on simulated incidents.</dd>
+<dt>MySQL</dt><dd>Storage for monitoring and performance data.</dd>
+</dl>
+</div>
+</section>
+<footer>This is a browser simulation. Traffic, devices and faults are simulated, the model is trained on simulated incidents, and no email or SMS is sent. The contact fields are placeholders.</footer>
+</div>
+
+<script>
+const $=s=>document.querySelector(s);
+const CAP=500,WIN=12,AHEAD=20,N=60;
+const gauss=()=>{let u=0;while(!u)u=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(6.283*Math.random())};
+const clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),mean=a=>a.reduce((x,y)=>x+y,0)/a.length,sd=a=>{const m=mean(a);return Math.sqrt(mean(a.map(x=>(x-m)**2)))},sig=z=>1/(1+Math.exp(-z));
+const push=(a,v,n=WIN)=>{a.push(v);if(a.length>n)a.shift()};
+const newSim=()=>({t:0,deg:0,degOn:false,cong:0,congOn:false,out:0,full:0,lat:[],loss:[],util:[]});
+function step(S){S.t++;S.cong=clamp(S.cong+(S.congOn?.08:-.08),0,1);S.deg=clamp(S.deg+(S.degOn?1/45:-1/20),0,1);let started=false;
+if(S.degOn&&S.deg>=1){S.full++;if(S.full>12&&!S.out){S.out=1;started=true}}else S.full=0;
+if(!S.degOn)S.out=0;else if(S.out)S.out++;
+const base=190+70*Math.sin(S.t/50)+gauss()*14;let inb=base+S.cong*260,outb=base*.4+S.cong*60+gauss()*6;
+const util=clamp((inb+outb)/CAP,0,1.15);
+let lat=17+gauss()*1.5+90*S.deg+1400*Math.pow(Math.max(0,util-.8),2)+Math.abs(gauss())*.5;
+let loss=Math.max(0,.05+Math.abs(gauss())*.05+7*S.deg+(util>.92?(util-.92)*30:0));
+if(S.out){inb=outb=2;lat=400;loss=100}
+push(S.lat,lat);push(S.loss,loss);push(S.util,util);
+return{lat,loss,inb:Math.max(0,inb),outb:Math.max(0,outb),util,out:S.out>0,started}}
+function feats(S){const l=S.lat;if(l.length<WIN)return null;const sl=(mean(l.slice(-3))-mean(l.slice(0,3)))/9;
+return[clamp(mean(l)/100,0,2),clamp(sl/2,-1,2),clamp(mean(S.loss)/8,0,2),clamp(sd(l)/20,0,2),mean(S.util)]}
+
+let W=[0,0,0,0,0],B=0,info='';
+function train(){const t0=performance.now(),S=newSim(),rows=[],starts=[];let i=0;
+const tr=()=>{const m=step(S);if(m.started)starts.push(i);rows.push({i,f:m.out?null:feats(S)});i++};
+while(i<9000){const r=Math.random(),mode=r<.35?'fail':r<.6?'rec':'cong',len=mode==='fail'?95:mode==='rec'?16+Math.random()*22:30+Math.random()*35;
+S.degOn=mode!=='cong';S.congOn=mode==='cong';for(let k=0;k<len;k++)tr();
+S.degOn=S.congOn=false;const calm=40+Math.random()*50;for(let k=0;k<calm;k++)tr()}
+const D=rows.filter(r=>r.f).map(r=>({x:r.f,y:starts.some(s=>s>r.i&&s<=r.i+AHEAD)?1:0}));
+D.sort(()=>Math.random()-.5);const cut=Math.floor(D.length*.8),tr_=D.slice(0,cut),te=D.slice(cut);
+const pos=tr_.filter(d=>d.y).length,pw=clamp((tr_.length-pos)/Math.max(1,pos),1,6);
+for(let e=0;e<400;e++){const gw=[0,0,0,0,0];let gb=0;for(const d of tr_){const p=sig(d.x.reduce((a,v,j)=>a+v*W[j],B)),er=(p-d.y)*(d.y?pw:1);d.x.forEach((v,j)=>gw[j]+=er*v);gb+=er}
+W=W.map((w,j)=>w-.6*gw[j]/tr_.length);B-=.6*gb/tr_.length}
+let tp=0,fp=0,fn=0;te.forEach(d=>{const p=sig(d.x.reduce((a,v,j)=>a+v*W[j],B))>=.5;if(p&&d.y)tp++;else if(p)fp++;else if(d.y)fn++});
+info='Logistic regression trained in your browser on '+D.length+' simulated samples in '+Math.round(performance.now()-t0)+' ms. On held-out data: precision '+Math.round(100*tp/Math.max(1,tp+fp))+'%, recall '+Math.round(100*tp/Math.max(1,tp+fn))+'%. It predicts an outage within the next '+AHEAD+' seconds.'}
+
+const devs=[['Core router','10.0.0.1',.05,0],['Switch','10.0.0.2',.05,1],['App server','10.0.0.10',.25,2],['Database server','10.0.0.11',.2,2],['NAS backup','10.0.0.20',.1,3],['Laptop A','10.0.0.31',.12,5],['Laptop B','10.0.0.32',.1,5],['Phone','10.0.0.45',.03,9],['Smart TV','10.0.0.52',.07,7],['IP camera','10.0.0.60',.03,4]].map(([n,ip,share,off])=>({n,ip,share,off,on:true,lat:0,tr:0}));
+const S=newSim();let tickN=0,paused=false,interval=1000,risk=0,lvl=0,prevOut=false,inc=null,anomalies=0,alertsL=[],fac=[0,0,0,0,0];
+const H={inb:[],outb:[],lat:[],loss:[],an:[]};
+const clock=()=>new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+function alertMsg(sev,msg){let ch='';if(sev!=='info'){const c=[];if($('#em').checked)c.push('email to '+$('#emv').value);if($('#sm').checked)c.push('SMS to '+$('#smv').value);if(c.length)ch='<br><span class="muted">Simulated '+c.join(' and ')+'</span>'}
+alertsL.unshift('<li class="s-'+sev+'"><b>'+clock()+'</b> '+msg+ch+'</li>');alertsL=alertsL.slice(0,30)}
+const note=m=>{$('#note').textContent=m};
+
+function tick(){if(paused)return;tickN++;const m=step(S);
+push(H.inb,m.inb,N);push(H.outb,m.outb,N);push(H.lat,m.lat,N);push(H.loss,m.loss,N);
+let an=false;if(H.lat.length>25&&!m.out){const b=H.lat.slice(-41,-1);an=(m.lat-mean(b))/(sd(b)||1)>3&&m.lat-mean(b)>8;if(an)anomalies++}push(H.an,an,N);
+const f=feats(S);let raw=m.out?1:f?sig(f.reduce((a,v,j)=>a+v*W[j],B)):0;risk=m.out?1:risk+(raw-risk)*.5;fac=f?f.map((v,j)=>W[j]*v):[0,0,0,0,0];
+if(m.started)alertMsg('critical','Outage: the link has gone down. Latency is timing out.');
+if(prevOut&&!m.out)alertMsg('info','Link restored.');prevOut=m.out;
+if(!m.out){if(risk>=.85&&lvl<2){lvl=2;alertMsg('critical','Failure predicted soon (risk '+Math.round(risk*100)+'%). Latency '+Math.round(m.lat)+' ms, loss '+m.loss.toFixed(1)+'%.')}
+else if(risk>=.6&&lvl<1){lvl=1;alertMsg('warn','Warning: link health is declining (risk '+Math.round(risk*100)+'%). Latency '+Math.round(m.lat)+' ms, loss '+m.loss.toFixed(1)+'%.')}
+else if(risk<.3&&lvl>0){lvl=0;alertMsg('info','Risk back to normal.')}}
+if($('#rnd').checked){if(!inc&&tickN%150===0&&!S.degOn&&!S.congOn){inc=Math.random()<.5?{k:'cong',end:tickN+rndI(25,40)}:{k:'deg',end:tickN+rndI(18,30)};inc.k==='cong'?S.congOn=true:S.degOn=true}
+if(inc&&tickN>=inc.end){S.congOn=S.degOn=false;inc=null;syncBtns()}
+if(tickN%210===0){const c=devs.filter((d,i)=>d.on&&i>1);if(c.length>2)setDev(c[rndI(0,c.length-1)],false)}}
+devs.forEach(d=>{if(d.back&&tickN>=d.back){d.back=0;setDev(d,true)}});
+const onShare=devs.filter(d=>d.on).reduce((a,d)=>a+d.share,0)||1;
+devs.forEach(d=>{d.lat=d.on&&!m.out?m.lat+d.off+gauss()*.8:null;d.tr=d.on&&!m.out?(m.inb+m.outb)*d.share/onShare:0});
+ui(m);draw()}
+const rndI=(a,b)=>Math.floor(a+Math.random()*(b-a+1));
+function setDev(d,on){d.on=on;if(!on)d.back=tickN+rndI(60,120);alertMsg(on?'info':'warn',d.n+(on?' is back online.':' stopped responding.'))}
+
+function ui(m){const off=devs.filter(d=>!d.on).length,score=m.out?0:Math.round(clamp(100-(m.lat-20)*.4-m.loss*5-off*4-risk*30,0,100));
+$('#s1').textContent=score;$('#s1').className=score>=80?'good':score>=50?'warn':'bad';
+$('#s2').textContent=(10-off)+' of 10';$('#s3').textContent=Math.round(m.inb)+' / '+Math.round(m.outb)+' Mbps';
+$('#s4').textContent=m.out?'Timeout':Math.round(m.lat)+' ms';$('#s5').textContent=(m.loss>=10?Math.round(m.loss):m.loss.toFixed(1))+'%';
+const rp=Math.round(risk*100),rc=risk>=.85||m.out?'bad':risk>=.6?'warn':'good';
+$('#s6').textContent=rp+'%';$('#s6').className=rc;$('#risk').textContent=rp+'%';$('#risk').className='risk '+rc;
+$('#rbar').style.width=rp+'%';$('#rbar').style.background='var(--'+rc+')';
+$('#rstat').textContent=m.out?'Outage in progress':risk>=.85?'Critical: failure likely very soon':risk>=.6?'Warning: link is degrading':risk>=.3?'Elevated: keep an eye on it':'Stable';
+const names=['Latency level','Latency trend','Packet loss','Jitter','Link load'];
+$('#factors').innerHTML=fac.map((c,i)=>'<div class="fac"><span>'+names[i]+'</span><div class="track"><i style="width:'+clamp(Math.abs(c)*30,0,100)+'%"></i></div><span class="muted">'+(c>=0?'+':'')+c.toFixed(1)+'</span></div>').join('');
+$('#model').textContent=info;
+$('#devs').innerHTML=devs.map((d,i)=>'<tr><td>'+d.n+'</td><td>'+d.ip+'</td><td><span class="dot" style="background:var(--'+(d.on?(m.out?'bad':'good'):'bad')+')"></span>'+(d.on?(m.out?'No route':'Online'):'Offline')+'</td><td>'+(d.lat===null?'–':d.lat.toFixed(0)+' ms')+'</td><td>'+(d.on?d.tr.toFixed(0)+' Mbps':'–')+'</td><td><button data-i="'+i+'">'+(d.on?'Take offline':'Bring online')+'</button></td></tr>').join('');
+$('#alerts').innerHTML=alertsL.length?alertsL.join(''):'<li class="muted">No alerts yet</li>'}
+
+function line(id,series,colors,minMax,fmt){const c=$(id),x=c.getContext('2d'),cs=getComputedStyle(document.documentElement),g=n=>cs.getPropertyValue(n).trim();
+x.setTransform(2,0,0,2,0,0);x.clearRect(0,0,440,160);const L=34,R=6,T=8,Bm=18,w=440-L-R,h=160-T-Bm;
+const mx=Math.max(minMax,...series.flat())*1.1;x.font='11px "IBM Plex Sans",sans-serif';x.fillStyle=g('--muted');x.strokeStyle=g('--line');x.lineWidth=1;x.textAlign='right';
+for(let i=0;i<=3;i++){const y=T+h-h*i/3;x.beginPath();x.moveTo(L,y);x.lineTo(L+w,y);x.stroke();x.fillText(fmt(mx*i/3),L-4,y+4)}
+series.forEach((s,k)=>{x.strokeStyle=g(colors[k]);x.lineWidth=2;x.beginPath();s.forEach((v,i)=>{const px=L+w*i/(N-1)+w*(N-s.length)/(N-1)*0,py=T+h-h*v/mx;i?x.lineTo(px,py):x.moveTo(px,py)});x.stroke()});return{x,L,T,w,h,mx}}
+function draw(){line('#c1',[H.inb,H.outb],['--accent','--good'],200,v=>Math.round(v));
+const q=line('#c2',[H.lat],['--accent'],40,v=>Math.round(v));const cs=getComputedStyle(document.documentElement);q.x.fillStyle=cs.getPropertyValue('--bad').trim();
+H.an.forEach((a,i)=>{if(a){q.x.beginPath();q.x.arc(q.L+q.w*i/(N-1),q.T+q.h-q.h*H.lat[i]/q.mx,4,0,7);q.x.fill()}});
+line('#c3',[H.loss],['--warn'],2,v=>v.toFixed(v<10?1:0))}
+
+function syncBtns(){[['#cong',S.congOn,'Congestion'],['#deg',S.degOn,'Degrade link']].forEach(([id,on,t])=>{$(id).setAttribute('aria-pressed',on);$(id).textContent=t+': '+(on?'on':'off')})}
+$('#cong').onclick=()=>{S.congOn=!S.congOn;inc=null;syncBtns();note(S.congOn?'Traffic is surging. Watch bandwidth climb, then latency and loss follow.':'Congestion cleared.')};
+$('#deg').onclick=()=>{S.degOn=!S.degOn;inc=null;syncBtns();note(S.degOn?'The link is degrading. Watch the failure risk rise before the outage.':'Link repaired.')};
+$('#clear').onclick=()=>{S.congOn=S.degOn=false;inc=null;syncBtns();note('All faults cleared.')};
+$('#offdev').onclick=()=>{const c=devs.filter((d,i)=>d.on&&i>1);if(c.length){setDev(c[rndI(0,c.length-1)],false);ui({lat:S.lat.at(-1)||17,loss:S.loss.at(-1)||0,inb:H.inb.at(-1)||0,outb:H.outb.at(-1)||0,out:S.out>0})}};
+$('#pause').onclick=e=>{paused=!paused;e.target.textContent=paused?'Resume':'Pause'};
+$('#speed').oninput=e=>{interval=[1000,600,400,250,150][e.target.value-1]};
+$('#devs').onclick=e=>{const i=e.target.dataset.i;if(i!==undefined){const d=devs[i];setDev(d,!d.on);if(d.on)d.back=0;ui({lat:S.lat.at(-1)||17,loss:S.loss.at(-1)||0,inb:H.inb.at(-1)||0,outb:H.outb.at(-1)||0,out:S.out>0})}};
+train();for(let i=0;i<30;i++)tick();alertsL=[];alertMsg('info','Monitoring started.');
+(function loop(){tick();setTimeout(loop,interval)})();
+</script>
+</body>
+</html>
